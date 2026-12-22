@@ -483,11 +483,20 @@ export const createWebSocketMiddleware = (): Middleware<
 
     // Bug fix: this previously checked the raw (often-undefined) `roomKey` parameter instead of
     // the computed `currentRoomKey`, which made two of the three callers below permanently no-op.
-    if (!currentRoomKey || !isConnected || !clientId || !state.client) {
+    // The store's isConnected flag can still be true from the previous socket while a
+    // replacement (e.g. after a device-panel token rotation) is opening, so also require the
+    // current socket to be open; send() on a CONNECTING socket throws.
+    if (
+      !currentRoomKey ||
+      !isConnected ||
+      !clientId ||
+      state.client?.readyState !== WebSocket.OPEN
+    ) {
       console.log('WebSocket middleware: Cannot request room status', {
         hasRoomKey: !!currentRoomKey,
         isConnected,
         hasClientId: !!clientId,
+        socketOpen: state.client?.readyState === WebSocket.OPEN,
       });
       return false;
     }
@@ -1016,7 +1025,8 @@ export const createWebSocketMiddleware = (): Middleware<
     const isConnected = rootState.runtimeConfig.websocket.isConnected;
     const clientId = rootState.runtimeConfig.roomData.clientId;
 
-    if (state.client && isConnected) {
+    // See requestRoomStatus: isConnected can be stale while a replacement socket is opening.
+    if (state.client?.readyState === WebSocket.OPEN && isConnected) {
       if (messageType === BATCH_FULL_STATUS) {
         // Time and count each batch from the moment it is sent. The server's reply
         // (initialSyncComplete) carries no request id, so overlapping batches are attributed to
