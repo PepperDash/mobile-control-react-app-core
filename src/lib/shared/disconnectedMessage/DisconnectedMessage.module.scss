@@ -15,8 +15,27 @@
   text-align: center;
 }
 
+.stage {
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+}
+
 .error {
   margin-top: 0.25rem;
+}
+
+.webXPanel {
+  margin-top: 1rem;
+}
+
+.webXPanelLine {
+  margin-bottom: 0;
+}
+
+.webXPanelError {
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+  color: #dc3545;
 }
 
 .reconnectButton {
