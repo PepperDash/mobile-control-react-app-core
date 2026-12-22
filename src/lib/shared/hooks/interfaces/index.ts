@@ -66,3 +66,4 @@ export * from './useIZoomWirelessShareInstructions';
 export * from './useMobileControlTouchpanelController';
 export * from './useTwoWayDisplayBase';
 export * from './useZoomRoom';
+export * from './useIHumiditySensor';
