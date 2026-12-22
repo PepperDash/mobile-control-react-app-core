@@ -9,6 +9,8 @@ import { useWebsocketContext } from '../../utils/useWebsocketContext';
  * initial state for all of them. Essentials 3.x processors get one
  * `/system/batchDeviceFullStatus` message; older processors don't handle that
  * message, so they get one `/device/<key>/fullStatus` message per device.
+ * The choice is made once, when the request is sent: pass a `config` from the
+ * rooms store, which is only filled after the processor's version is known.
  *
  * @param config - Room configuration containing device keys
  * @param requestStatus - Whether to request device status (default: true)

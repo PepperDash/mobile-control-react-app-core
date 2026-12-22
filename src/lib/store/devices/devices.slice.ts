@@ -2,25 +2,14 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import * as _ from 'lodash';
 import { Message } from '../../types';
 import { DeviceState } from '../../types/state/state';
-
-/**
- * A top-level property sent as null clears that value, as Essentials does on purpose (e.g.
- * `currentSource` when a room turns off). Only nulls nested inside objects mean "no change".
- */
-export function applyTopLevelNulls(target: object, content: unknown): void {
-  if (!content || typeof content !== 'object') return;
-  for (const [prop, value] of Object.entries(content)) {
-    if (value === null) {
-      (target as Record<string, unknown>)[prop] = null;
-    }
-  }
-}
+import { applyTopLevelNulls } from '../mergeUtils';
 
 const initialState: Record<string, DeviceState> = {};
 
 /**
  * Merges one device status message into the devices state (an Immer draft). Partial updates: a
- * null/undefined incoming value means "no change", and arrays are replaced rather than merged.
+ * null/undefined value nested inside an object means "no change", a top-level null clears that
+ * value, and arrays are replaced rather than merged.
  */
 function mergeDeviceMessage(
   state: Record<string, DeviceState>,

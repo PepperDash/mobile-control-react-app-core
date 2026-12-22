@@ -2,7 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import * as _ from 'lodash'
 import { Message } from '../../types/state/index'
 import { RoomState } from '../../types/state/state/index'
-import { applyTopLevelNulls } from '../devices/devices.slice'
+import { applyTopLevelNulls } from '../mergeUtils'
 
 const initialState: Record<string, RoomState> = {
 }
