@@ -3,6 +3,19 @@ import * as _ from 'lodash';
 import { Message } from '../../types';
 import { DeviceState } from '../../types/state/state';
 
+/**
+ * A top-level property sent as null clears that value, as Essentials does on purpose (e.g.
+ * `currentSource` when a room turns off). Only nulls nested inside objects mean "no change".
+ */
+export function applyTopLevelNulls(target: object, content: unknown): void {
+  if (!content || typeof content !== 'object') return;
+  for (const [prop, value] of Object.entries(content)) {
+    if (value === null) {
+      (target as Record<string, unknown>)[prop] = null;
+    }
+  }
+}
+
 const initialState: Record<string, DeviceState> = {};
 
 /**
@@ -31,14 +44,16 @@ function mergeDeviceMessage(
     existingState,
     content,
     (objValue, srcValue) => {
-      // Partial updates: a null/undefined incoming value means "no change", so keep the
-      // existing value instead of letting the default merge overwrite it (lodash skips
-      // undefined but overwrites with null).
+      // Partial updates: a null/undefined value nested inside an object means "no change",
+      // so keep the existing value instead of letting the default merge overwrite it (lodash
+      // skips undefined but overwrites with null). Top-level nulls are handled below.
       if (srcValue == null) return objValue;
       if (Array.isArray(srcValue)) return srcValue.slice();
       return undefined; // fallback to default merge behavior
     },
   );
+
+  applyTopLevelNulls(newState, content);
 
   // overlay the incoming state properties onto the existing item
   // or create new item
