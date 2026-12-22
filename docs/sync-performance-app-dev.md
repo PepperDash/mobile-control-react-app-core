@@ -22,7 +22,7 @@ Steps 1 to 3 change the app; step 4 covers processor configuration; step 5 is op
 
 ## Prerequisites
 
-You need library `1.25.0-feat-essentials-v3.30` or later, and Essentials `v3.0.0-rc.12` or later. Every change in this guide degrades safely on older processors.
+You need library `1.25.0-feat-essentials-v3.30` or later, and Essentials `v3.0.0-rc.12` or later for the full gain. Every change in this guide degrades safely on older processors, including Essentials 2.x (see below).
 
 | Component | Version | What it provides |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ You need library `1.25.0-feat-essentials-v3.30` or later, and Essentials `v3.0.0
 Compatibility, if a piece is older:
 
 - **Older Essentials:** ignores `aggregate` and `requestId` and replies the old way (one message per device status, then `/system/initialSyncComplete`). The app keeps working, just without the aggregation gain.
+- **Essentials 2.x:** has no batch handler at all. The library checks the processor's reported version (`runtimeInfo.essentialsVersion`, through `isEssentialsV3`) and, for anything older than 3.x, sends one `/device/<key><path>` request per pair instead of the batch. `/system/initialSyncComplete` never comes from a 2.x processor, so the batch hooks set `initialSyncComplete` themselves once those requests are sent; a render gate on it opens straight away, as the app behaved before batching. Fixed in the release that took this branch to `main`; earlier `feat-essentials-v3` prereleases sent the batch to 2.x processors and got no device state back.
 - **Older library:** doesn't understand `/system/batchDeviceStatus`, so the sync never completes. Upgrade the library before sending `aggregate: true`.
 
 ## Step 1: Upgrade the library
