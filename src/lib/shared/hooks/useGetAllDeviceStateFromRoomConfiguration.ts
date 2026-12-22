@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useRuntimeInfo } from '../../store/runtimeConfig/runtime.hooks';
 import { RoomConfiguration } from '../../types/state/state';
+import { isEssentialsV3 } from '../../utils/essentialsVersion';
 import { useWebsocketContext } from '../../utils/useWebsocketContext';
 
 /**
- * This hook will gather up all the keys for devices in the room
- * and send a single batch message to the websocket to get the initial state
- * for all devices at once.
+ * This hook will gather up all the keys for devices in the room and request the
+ * initial state for all of them. Essentials 3.x processors get one
+ * `/system/batchDeviceFullStatus` message; older processors don't handle that
+ * message, so they get one `/device/<key>/fullStatus` message per device.
  *
  * @param config - Room configuration containing device keys
  * @param requestStatus - Whether to request device status (default: true)
@@ -20,6 +23,7 @@ export const useGetAllDeviceStateFromRoomConfiguration = (
   requestStatus: boolean = true,
 ) => {
   const { sendMessage } = useWebsocketContext();
+  const essentialsVersion = useRuntimeInfo()?.essentialsVersion;
   const hasRequestedRef = useRef(false);
 
   // Step 1: Memoize the collection of device keys (pure computation)
@@ -113,12 +117,19 @@ export const useGetAllDeviceStateFromRoomConfiguration = (
 
     const deviceKeys = Array.from(deviceKeysSet);
 
-    console.log('requesting batch state for deviceKeys:', deviceKeys);
-
-    sendMessage('/system/batchDeviceFullStatus', { deviceKeys });
+    if (isEssentialsV3(essentialsVersion)) {
+      console.log('requesting batch state for deviceKeys:', deviceKeys);
+      sendMessage('/system/batchDeviceFullStatus', { deviceKeys });
+    } else {
+      // Essentials 2.x and earlier have no batch handler
+      console.log('requesting state for deviceKeys:', deviceKeys);
+      deviceKeys.forEach((dk) => {
+        sendMessage(`/device/${dk}/fullStatus`, { deviceKey: dk });
+      });
+    }
 
     hasRequestedRef.current = true;
-  }, [deviceKeysSet, requestStatus, sendMessage]);
+  }, [deviceKeysSet, requestStatus, sendMessage, essentialsVersion]);
 
   return deviceKeysSet;
 };
