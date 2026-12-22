@@ -2,12 +2,14 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import * as _ from 'lodash';
 import { Message } from '../../types';
 import { DeviceState } from '../../types/state/state';
+import { applyTopLevelNulls } from '../mergeUtils';
 
 const initialState: Record<string, DeviceState> = {};
 
 /**
  * Merges one device status message into the devices state (an Immer draft). Partial updates: a
- * null/undefined incoming value means "no change", and arrays are replaced rather than merged.
+ * null/undefined value nested inside an object means "no change", a top-level null clears that
+ * value, and arrays are replaced rather than merged.
  */
 function mergeDeviceMessage(
   state: Record<string, DeviceState>,
@@ -31,14 +33,16 @@ function mergeDeviceMessage(
     existingState,
     content,
     (objValue, srcValue) => {
-      // Partial updates: a null/undefined incoming value means "no change", so keep the
-      // existing value instead of letting the default merge overwrite it (lodash skips
-      // undefined but overwrites with null).
+      // Partial updates: a null/undefined value nested inside an object means "no change",
+      // so keep the existing value instead of letting the default merge overwrite it (lodash
+      // skips undefined but overwrites with null). Top-level nulls are handled below.
       if (srcValue == null) return objValue;
       if (Array.isArray(srcValue)) return srcValue.slice();
       return undefined; // fallback to default merge behavior
     },
   );
+
+  applyTopLevelNulls(newState, content);
 
   // overlay the incoming state properties onto the existing item
   // or create new item

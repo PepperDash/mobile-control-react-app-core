@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useAppDispatch } from '../../store/hooks';
-import { useWsIsConnected } from '../../store/runtimeConfig/runtime.hooks';
+import {
+  useRuntimeInfo,
+  useWsIsConnected,
+} from '../../store/runtimeConfig/runtime.hooks';
 import { useIsSyncStateValuePresent } from '../../store/ui/ui.hooks';
 import { uiActions } from '../../store/ui/ui.slice';
+import { isEssentialsV3 } from '../../utils/essentialsVersion';
 import { useWebsocketContext } from '../../utils/useWebsocketContext';
 
 /**
@@ -20,8 +24,9 @@ export interface BatchStatusRequestOptions {
   /**
    * Ask the processor to reply with ONE `/system/batchDeviceStatus` message holding every status,
    * applied to the store in a single update, instead of one message per messenger followed by
-   * `/system/initialSyncComplete`. Defaults to true. Essentials builds without aggregated batch
-   * support ignore it and reply the old way, so it is safe to leave on.
+   * `/system/initialSyncComplete`. Defaults to true. Essentials 3.x builds without aggregated
+   * batch support ignore it and reply the old way, so it is safe to leave on. Has no effect on
+   * processors older than 3.x, which get one request per device and path instead (see below).
    */
   aggregate?: boolean;
 }
@@ -68,6 +73,7 @@ function useBatchSender(
   const isConnected = useWsIsConnected();
   const isConnectedRef = useRef(isConnected);
   isConnectedRef.current = isConnected;
+  const isV3 = isEssentialsV3(useRuntimeInfo()?.essentialsVersion);
 
   return useCallback(
     (devices: DeviceStatusMap) => {
@@ -76,12 +82,21 @@ function useBatchSender(
       const toSend = onlyUnrequested ? unrequested(devices) : devices;
       if (Object.keys(toSend).length === 0) return false;
 
-      sendMessage(
-        '/system/batchDeviceFullStatus',
-        aggregate
-          ? { devices: toSend, aggregate: true, requestId: nextRequestId() }
-          : { devices: toSend },
-      );
+      if (isV3) {
+        sendMessage(
+          '/system/batchDeviceFullStatus',
+          aggregate
+            ? { devices: toSend, aggregate: true, requestId: nextRequestId() }
+            : { devices: toSend },
+        );
+      } else {
+        // Essentials 2.x and earlier have no batch handler: ask each messenger directly.
+        Object.entries(toSend).forEach(([deviceKey, paths]) =>
+          paths.forEach((path) =>
+            sendMessage(`/device/${deviceKey}${path}`, { deviceKey }),
+          ),
+        );
+      }
 
       // A message sent while disconnected is dropped; don't count it as requested.
       if (!isConnectedRef.current) return true;
@@ -90,9 +105,12 @@ function useBatchSender(
       );
       registryIsCurrentRef.current = true;
       dispatch(uiActions.addSyncState(REGISTRY_SYNC_STATE));
+      // Older processors never send initialSyncComplete. Set it once the requests are out, so an
+      // app that waits on it renders (as main's per-device requests did) instead of waiting forever.
+      if (!isV3) dispatch(uiActions.addSyncState('initialSyncComplete'));
       return true;
     },
-    [sendMessage, dispatch, aggregate, onlyUnrequested],
+    [sendMessage, dispatch, aggregate, onlyUnrequested, isV3],
   );
 }
 
@@ -101,6 +119,10 @@ function useBatchSender(
  * pair given, whether or not it was requested before. Use it for the boot sync and any sync that
  * must refresh everything. `initialSyncComplete` is set once the whole batch has arrived, aggregated
  * or not.
+ *
+ * Processors older than Essentials 3.x have no batch handler, so they get one
+ * `/device/<key><path>` request per pair instead. They never send `initialSyncComplete`, so the
+ * library sets it as soon as those requests are sent, before the replies arrive.
  */
 export function useSendBatchStatusRequest(
   options?: BatchStatusRequestOptions,

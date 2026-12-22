@@ -5,6 +5,7 @@ import sessionStorageKeys from '../../types/classes/session-storage-keys';
 import { RoomState } from '../../types/state/state';
 import { DeviceState } from '../../types/state/state/DeviceState';
 import { loadValue, saveValue } from '../../utils/joinParamsService';
+import { isEssentialsV3 } from '../../utils/essentialsVersion';
 import {
   perfCount,
   perfEvent,
@@ -473,13 +474,13 @@ export const createWebSocketMiddleware = (): Middleware<
     const { clientId } = rootState.runtimeConfig.roomData;
     const isConnected = rootState.runtimeConfig.websocket.isConnected;
     const essentialsVersion =
-      rootState.runtimeConfig.roomData.config?.runtimeInfo.essentialsVersion;
+      rootState.runtimeConfig.roomData.config?.runtimeInfo?.essentialsVersion;
 
     console.log('WebSocket middleware: Essentials version', {
       essentialsVersion,
     });
 
-    const isEssentialsV3 = essentialsVersion?.startsWith('3.');
+    const isV3 = isEssentialsV3(essentialsVersion);
 
     // Bug fix: this previously checked the raw (often-undefined) `roomKey` parameter instead of
     // the computed `currentRoomKey`, which made two of the three callers below permanently no-op.
@@ -506,7 +507,7 @@ export const createWebSocketMiddleware = (): Middleware<
       currentRoomKey,
     );
 
-    if (isEssentialsV3) {
+    if (isV3) {
       console.log(
         'WebSocket middleware: Essentials V3 detected, requesting additional status...',
       );
